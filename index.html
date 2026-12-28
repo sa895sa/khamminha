@@ -685,5 +685,5 @@ const go=()=>{setTimeout(warm,50);const e=$('intro');e.classList.add('out');e.id
  $('home').style.visibility='';go();document.fonts?.ready.then(()=>{if(R)draw()});if(G&&!slow){const seq=['blue','red','logo'];let n=0;setInterval(()=>{if(sc!=='home'||$('dg').open||document.hidden||document.activeElement===$('nm'))return;n=(n+1)%6;if(n>=3)logoUse($('home').querySelector('.art span'),seq[n-3])},1700)}})();
 }
 </script>
-</body>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");</script></body>
 </html>
