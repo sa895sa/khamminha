@@ -1,17 +1,22 @@
 {
-  "rules": {
-    "rooms": {
-      ".read": "query.orderByChild == 'at' && query.endAt <= now - 7000000",
-      ".indexOn": ["at"],
-      "$code": {
-        ".read": "$code.matches(/^[0-9]{6}$/)",
-        ".write": "$code.matches(/^[0-9]{6}$/) && (!newData.exists() || (newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('host').isString()))",
-        "players": {
-          "$p": {
-            "n": { ".validate": "newData.isString() && newData.val().length <= 20" }
-          }
+    "rules": {
+        "rooms": {
+            "$code": {
+                ".read": "$code.matches(/^[0-9]{6}$/)",
+                ".write": "$code.matches(/^[0-9]{6}$/) && (!newData.exists() || (newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('host').isString()))",
+                "players": {
+                    "$p": {
+                        "n": {
+                            ".validate": "newData.isString() && newData.val().length <= 20"
+                        }
+                    }
+                }
+            },
+            ".indexOn": [
+                "at",
+                "pub"
+            ],
+            ".read": "(query.orderByChild == 'at' && query.endAt <= now - 7000000) || (query.orderByChild == 'pub' && query.equalTo == 1)"
         }
-      }
     }
-  }
 }
