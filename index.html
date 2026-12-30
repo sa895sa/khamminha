@@ -269,11 +269,11 @@ const act=fn=>{if(local){const c=JSON.parse(JSON.stringify(ui.pend||R));fn(c);re
   ref?.transaction(r=>{if(!r)return r;const x=fn(r);if(x===null)return null;r.at=now();r.act=r.at;return r},e=>{if(e)toast('لم يصل التحديث، حاول مرة أخرى')})};
 const fail=e=>{if(e.message==='url')return sheet('<h2>تعذّر الوصول إلى قاعدة البيانات</h2><p>تحقق من الإنترنت ثم حاول مرة أخرى.</p><button class="btn gold" data-do="close">تمام</button>');console.warn(e);toast(e.message==='timeout'?'الاتصال بطيء أو رابط فايربيس غير صحيح':/permission/i.test(e.message+e.code)?'رفض فايربيس الاتصال، راجع قواعد الأمان':'تعذّر الاتصال، تحقق من الإنترنت')};
 let busy=false;const once=async f=>{if(busy)return;busy=true;try{return await f()}catch(e){fail(e)}finally{busy=false}};
-async function createRoom(pub){await connect();sweep();
-  const tried=new Set();for(let i=0;i<60;i++){let c=String(100000+rnd(900000));while(tried.has(c))c=String(100000+rnd(900000));tried.add(c);const mine={at:now(),host:pid,cfg:{...pref.cfg},score:{a:0,b:0},players:{[pid]:{...player(),t:'a',r:'h'}}};if(pub)mine.pub=1;
-    const x=await wait(db.ref('rooms/'+c).transaction(r=>r&&!roomIdleDue(r,now())?undefined:mine));if(x.committed){enter(c);return c}}
+async function createRoom(pub,want){await connect();sweep();
+  const tried=new Set();for(let i=0;i<(want?1:60);i++){let c=want||String(100000+rnd(900000));while(tried.has(c))c=String(100000+rnd(900000));tried.add(c);const mine={at:now(),host:pid,cfg:{...pref.cfg},score:{a:0,b:0},players:{[pid]:{...player(),t:'a',r:'h'}}};if(pub)mine.pub=1;
+    const x=await wait(db.ref('rooms/'+c).transaction(r=>r&&!roomIdleDue(r,now())?undefined:mine));if(x.committed){enter(c);return c}if(want){toast('هذا الرقم مستخدم الآن');createSheet();return null}}
   throw Error('full')}
-const create=pub=>once(async()=>{toast('جارٍ إنشاء المجلس...');await createRoom(pub)});
+const create=(pub,want)=>once(async()=>{toast('جارٍ إنشاء المجلس...');await createRoom(pub,want)});
 async function joinRoom(c,quiet){if(!quiet)toast('جارٍ الدخول...');await connect();sweep();const d=db.ref('rooms/'+c),s=await wait(d.once('value'));
   if(!s.exists()||roomIdleDue(s.val(),now())){if(!quiet)mem.del('room');return'bad'}
   if(/^\d{6}$/.test(s.val().moved||''))return joinRoom(s.val().moved,quiet);
@@ -292,7 +292,7 @@ const playNow=()=>once(async()=>{toast('جارٍ البحث عن مجلس عام
   for(const c of open.slice(0,8)){if(await joinRoom(c,true)===true)return}
   ui.playLive=live[0]||'';
   sheet(`<h2 class="ce">لا يوجد مجلس عام لم يبدأ</h2><p class="ce dim">${live.length?'فيه مجلس عام جارٍ اللعب فيه، تقدر تدخله مشاهدًا وتنضم بعد الجولة، أو تنشئ مجلسًا عامًا جديدًا وينضم لك غيرك':'أنشئ مجلسًا عامًا جديدًا، وأي لاعب يضغط «العب الآن Online» يدخل معك'}</p>${live.length?'<button class="btn gold big" data-do="playspec">ادخل مشاهدًا</button>':''}<button class="btn ${live.length?'':'gold '}big" data-do="playcreate">إنشاء مجلس عام</button><button class="btn" data-do="close">إلغاء</button>`,'play')});
-const recode=nc=>once(async()=>{const old=ref,data=JSON.parse(JSON.stringify(R));data.at=now();data.act=data.at;const x=await wait(db.ref('rooms/'+nc).transaction(r=>r&&!roomIdleDue(r,now())?undefined:data));if(!x.committed)return toast('هذا الرقم مستخدم، اختر رقمًا آخر');await wait(old.set({at:now(),host:pid,moved:nc}));setTimeout(()=>old.remove(),15000)});
+const recode=nc=>once(async()=>{const old=ref,data=JSON.parse(JSON.stringify(R));data.at=now();data.act=data.at;const x=await wait(db.ref('rooms/'+nc).transaction(r=>r&&!roomIdleDue(r,now())?undefined:data));if(!x.committed)return toast('هذا الرقم مستخدم الآن');await wait(old.set({at:now(),host:pid,moved:nc}));setTimeout(()=>old.remove(),15000)});
 const presence=()=>ref&&ref.child('players/'+pid).onDisconnect().update({on:false,off:firebase.database.ServerValue.TIMESTAMP});
 function enter(c){
   code=c;gone=false;lone=false;R=null;ui.chatSeen=null;ref=db.ref('rooms/'+c);mem.set('room',c);const mine=ref;
@@ -422,29 +422,29 @@ vec3 mid=mix(vec3(.015,.16,.20),vec3(.78,.90,.95),th);
 vec3 hor=mix(vec3(.05,.23,.24),vec3(.96,.92,.80),th);
 vec3 c=mix(hor,mid,smoothstep(.08,.48,uv.y));c=mix(c,top,smoothstep(.45,1.,uv.y));
 c+=vec3(1.,.72,.30)*exp(-pow((uv.y-.10)*4.2,2.))*.20*(1.-th*.5);
-float neb=fb(q*2.4+vec2(t*.008,0.));c+=mix(vec3(.10,.35,.45),vec3(.45,.30,.75),neb)*neb*.16*(1.-th*.6);
+float neb=fb(q*2.4+vec2(t*.008,0.));c+=mix(vec3(.10,.35,.45),vec3(.45,.30,.75),neb)*neb*.07*(1.-th*.6);
 // شفق متموّج بثلاثة أشرطة هادئة
 for(int i=0;i<3;i++){float fi=float(i);
  float cen=.70+fi*.085+.055*sin(uv.x*4.4+t*.10+fi*1.9)+.05*(fb(vec2(uv.x*3.+fi*7.,t*.03))-0.5);
  float d=uv.y-cen;float band=exp(-abs(d)*(i==0?9.:13.))*(0.55+0.45*fb(vec2(uv.x*9.-t*.05,fi*3.)));
  vec3 ac=i==0?vec3(.05,.95,.62):i==1?vec3(.45,.35,1.):vec3(1.,.75,.30);
- c+=ac*band*(i==2?.13:.40)*(1.-th*.75)*smoothstep(.35,.75,uv.y);}
+ c+=ac*band*(i==2?.06:.17)*(1.-th*.75)*smoothstep(.35,.75,uv.y);}
 // نجوم تلمع بخفوت
 vec2 gp=q*vec2(46.,46.);vec2 id=floor(gp);float h=hs(id);
 if(h>.90){vec2 f=fract(gp)-.5;float tw=.55+.45*sin(t*1.6+h*80.);
- c+=vec3(.9,.95,1.)*smoothstep(.16,.0,length(f))*tw*.75*(1.-th)*smoothstep(.30,.65,uv.y);}
+ c+=vec3(.9,.95,1.)*smoothstep(.16,.0,length(f))*tw*.32*(1.-th)*smoothstep(.30,.65,uv.y);}
 // قمر هادئ وتوهّجه
 vec2 mp=vec2(.80*asp,.84);float md=length(q-mp);
-c+=vec3(1.,.93,.78)*exp(-md*md*22.)*.35*(1.-th*.6);
+c+=vec3(1.,.93,.78)*exp(-md*md*22.)*.18*(1.-th*.6);
 c=mix(c,mix(vec3(.98,.95,.86),vec3(1.,.99,.94),th),smoothstep(.042,.038,md));
 c=mix(c,mix(vec3(.86,.84,.76),vec3(.94,.93,.88),th),smoothstep(.042,.038,length(q-mp-vec2(.015,.010)))*.55);
 // كثبان بطبقتين وحافة ذهبية خفيفة
 float d1=.155+.028*sin(uv.x*5.2+1.2)+.016*sin(uv.x*11.+4.);
 float d2=.085+.022*sin(uv.x*4.1+3.4)+.012*sin(uv.x*13.);
 c=mix(c,mix(vec3(.015,.11,.14),vec3(.55,.68,.72),th),smoothstep(d1+.004,d1-.004,uv.y));
-c+=vec3(1.,.74,.32)*exp(-abs(uv.y-d1)*160.)*.35*(1.-th*.5);
+c+=vec3(1.,.74,.32)*exp(-abs(uv.y-d1)*160.)*.16*(1.-th*.5);
 c=mix(c,mix(vec3(.008,.06,.10),vec3(.40,.55,.62),th),smoothstep(d2+.004,d2-.004,uv.y));
-c+=vec3(1.,.74,.32)*exp(-abs(uv.y-d2)*190.)*.28*(1.-th*.5);
+c+=vec3(1.,.74,.32)*exp(-abs(uv.y-d2)*190.)*.12*(1.-th*.5);
 // نبضة الفريق عند تبديل الدور
 if(pt<1.){vec2 cp=vec2(.5*asp,.52);float r=length(q-cp)-pt*.95;
  c+=pc*exp(-r*r*90.)*(1.-pt)*.55;}
@@ -480,7 +480,7 @@ const ready=()=>{const p=plist().filter(x=>x.on);return['a','b'].every(t=>p.some
 const boxes=s=>[0,1,2,3,4,5].map(i=>`<span class="${s[i]?'':'no'}">${s[i]||''}</span>`).join('');
 function lobby(){show('lobby');const gl3=()=>G?.use([...digUse('c',$('lbd'),code),...[...$('lb').querySelectorAll('.av')].map((el,i)=>{const p=R.players[el.dataset.id]||{};return{id:'v'+el.dataset.id,el,k:'m'+p.t+p.r,turn:1,tex:mafia(p.t,p.r==='h'),side:p.r==='h'?'#e0a52a':p.t==='b'?'#8c1d24':'#14548f',dim:p.on?1:.35,glow:p.r==='h'?.35:0,dl:lobby.rd?0:200+i*45,d:12,cr:.26,hov:0,ms:380}})]);const h=isHost(),m=me()||{},ok=ready();
  if(!$('lbc'))$('lb').innerHTML=`<div class="cb" id="lbc"><button class="dg codebtn" id="lbd" data-do="copy" aria-label="نسخ رقم المجلس" title="نسخ رقم المجلس"></button><div class="row" id="lbr"></div></div><div class="teams">${['a','b'].map(t=>`<div class="tm ${t}"><header id="lh${t}"></header><div class="pg" id="lp${t}"></div><div id="lz${t}" class="lz"></div></div>`).join('')}</div>`;
- put($('lbd'),boxes(code));put($('lbr'),local?'':`<button class="btn gold iconbtn" data-do="share" aria-label="مشاركة الرقم" title="مشاركة الرقم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button><span class="lockind${R.pub?' pub':''}" role="img" aria-label="${R.pub?'مجلس عام':'مجلس خاص'}" title="${R.pub?'مجلس عام':'مجلس خاص'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="11" width="15" height="9.5" rx="2.5"/><circle cx="12" cy="15.7" r="1.6" fill="currentColor" stroke="none"/>${R.pub?'<path d="M8 11V7.5a4 4 0 0 1 7.8-1.2"/>':'<path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'}</svg></span>${chatOn(R)?'<button class="btn chatbtn" data-do="chat" aria-label="المحادثة"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cbub" d="M12 3.1c5.1 0 9.1 3.5 9.1 7.9 0 4.3-4 7.8-9.1 7.8-1 0-2-.15-2.9-.44L4.9 20.7l1.05-3.75C3.85 15.55 2.9 13.45 2.9 11 2.9 6.6 6.9 3.1 12 3.1Z"/><path class="cshine" d="M6.1 8.7c.85-1.75 2.7-3 5-3.25"/><circle class="cdot" cx="8.1" cy="11.1" r="1.45"/><circle class="cdot" cx="12" cy="11.1" r="1.45"/><circle class="cdot" cx="15.9" cy="11.1" r="1.45"/></svg><span class="bdg chatbdg" hidden></span></button>':'<span class="barsp"></span>'}`);
+ put($('lbd'),boxes(code));put($('lbr'),local?'':`<button class="btn gold iconbtn" data-do="share" aria-label="مشاركة الرقم" title="مشاركة الرقم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button><span class="lockind${R.pub?' pub':''}" role="img" aria-label="${R.pub?'مجلس عام':'مجلس خاص'}" title="${R.pub?'مجلس عام':'مجلس خاص'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="11" width="15" height="9.5" rx="2.5"/><circle cx="12" cy="15.7" r="1.6" fill="currentColor" stroke="none"/>${R.pub?'<path d="M8 11V7.5a4 4 0 0 1 7.8-1.2"/>':'<path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'}</svg><small>${R.pub?'المجلس عام':'المجلس خاص'}</small></span>${chatOn(R)?'<button class="btn chatbtn" data-do="chat" aria-label="المحادثة"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cbub" d="M12 3.1c5.1 0 9.1 3.5 9.1 7.9 0 4.3-4 7.8-9.1 7.8-1 0-2-.15-2.9-.44L4.9 20.7l1.05-3.75C3.85 15.55 2.9 13.45 2.9 11 2.9 6.6 6.9 3.1 12 3.1Z"/><path class="cshine" d="M6.1 8.7c.85-1.75 2.7-3 5-3.25"/><circle class="cdot" cx="8.1" cy="11.1" r="1.45"/><circle class="cdot" cx="12" cy="11.1" r="1.45"/><circle class="cdot" cx="15.9" cy="11.1" r="1.45"/></svg><span class="bdg chatbdg" hidden></span></button>':'<span class="barsp"></span>'}`);
  {const sp=plist().filter(p=>p.spec);let d=$('lbspec');if(sp.length||m.spec){if(!d){d=document.createElement('div');d.id='lbspec';d.className='row';$('lb').append(d)}d.hidden=false;put(d,`<span class="dim">المشاهدون: ${sp.map(p=>esc(p.n)).join('، ')||'—'}</span>${m.spec?'<button class="btn gold" data-do="specjoin">انضم للعب</button>':''}`)}else if(d)d.hidden=true}
  const old=lobby.ids||new Set(),cur=new Set(plist().map(p=>p.id));let nwp=0;
  for(const t of['a','b']){put($('lh'+t),`<h3>${T[t]}</h3>${h||m.t===t?`<button data-do="tn" data-v="${t}" aria-label="تغيير اسم ${T[t]}">${PEN}</button>`:''}`);
@@ -775,8 +775,8 @@ function bots(){if(!R?.g||(!local&&!isHost()))return;const g=R.g,k=[g.id,g.t,g.p
  go(()=>act(r=>{if(r.g&&r.g.id===g.id&&r.g.p==='guess'&&r.g.t===g.t&&r.g.o===g.o)reveal(r,i)}),w+extra)}
 
 
-let bs={n:1,lv:3,t:'auto',...mem.get('bots',{})},cpub=mem.get('cpub',0);
-function createSheet(){sheet(`${head('إنشاء مجلس')}<section class="gr"><h3>نوع المجلس</h3><div class="seg lv"><button data-do="cpub" data-v="0" aria-pressed="${!cpub}">خاص برقم</button><button data-do="cpub" data-v="1" aria-pressed="${!!cpub}">عام للجميع</button></div><p class="ce dim">${cpub?'عام للجميع: يدخل أي لاعب من زر «العب الآن Online»، وله رقم أيضًا تشاركه مع ربعك، وتقدر تغيّره بعدين':'خاص برقم: لا يدخل إلا من يعرف رقم المجلس، وتقدر تغيّره بعدين'}</p></section><button class="btn gold big" data-do="cgo">إنشاء المجلس</button>`,'create')}
+let bs={n:1,lv:3,t:'auto',...mem.get('bots',{})},cpub=mem.get('cpub',0),ccode=String(100000+rnd(900000));
+function createSheet(){sheet(`${head('إنشاء مجلس')}<section class="gr"><h3>رقم المجلس</h3><div class="row"><input type="text" id="cci" class="g1 ce" inputmode="numeric" maxlength="6" autocomplete="off" style="direction:ltr;letter-spacing:.2em;font-size:24px" value="${ccode}" aria-label="رقم المجلس"><button class="btn" data-do="crnd">رقم عشوائي</button></div><p class="ce dim">هذا رقم مجلسك، غيّره إن بغيت أو اتركه وكمل.</p></section><section class="gr"><h3>نوع المجلس</h3><div class="seg lv"><button data-do="cpub" data-v="0" aria-pressed="${!cpub}">خاص برقم</button><button data-do="cpub" data-v="1" aria-pressed="${!!cpub}">عام للجميع</button></div><p class="ce dim">${cpub?'عام للجميع: يدخل أي لاعب من زر «العب الآن Online»، وله رقم أيضًا تشاركه مع ربعك، وتقدر تغيّره بعدين':'خاص برقم: لا يدخل إلا من يعرف رقم المجلس، وتقدر تغيّره بعدين'}</p></section><button class="btn gold big" data-do="cgo">إنشاء المجلس</button>`,'create')}
 function botSheet(){const nb=plist().filter(p=>p.bot).length;sheet(`${head('إضافة بوتات')}<section class="gr"><h3>عدد البوتات</h3><div class="seg lv">${[1,2,3,4].map(n=>`<button data-do="bn" data-v="${n}" aria-pressed="${bs.n===n}">${n}</button>`).join('')}</div></section><section class="gr"><h3>قوة البوت</h3><div class="seg lv">${[1,2,3,4,5].map(n=>`<button data-do="blv" data-v="${n}" aria-pressed="${bs.lv===n}">${n}</button>`).join('')}</div><p class="ce" id="lvn">${LV[bs.lv]}</p></section><section class="gr"><h3>الفريق</h3><div class="seg lv"><button data-do="bt" data-v="auto" aria-pressed="${bs.t==='auto'}">تلقائي</button><button data-do="bt" data-v="a" aria-pressed="${bs.t==='a'}">${T.a}</button><button data-do="bt" data-v="b" aria-pressed="${bs.t==='b'}">${T.b}</button></div></section><button class="btn gold big" data-do="badd">إضافة ${bs.n===1?'بوت':bs.n+' بوتات'}</button>${nb?`<button class="btn" data-do="bdel">إزالة البوتات (${nb})</button>`:''}`,'bots')}
 /* ---------- النوافذ ---------- */
 const sheet=(h,k='')=>{ui.dlg=k;const d=$('dg');put($('dc'),h);if(!d.open)d.showModal()},close=()=>{$('dg').close();ui.dlg=''},head=t=>`<div class="row hd"><h2 class="g1">${t}</h2><button class="btn gold" data-do="close">تم</button></div>`;
@@ -785,7 +785,7 @@ const TM=[[0,'بدون وقت'],[30,'30 ثانية'],[60,'دقيقة'],[90,'دق
 const logS=()=>sheet(`${head('السجل')}${(R.g.q||[]).length?R.g.q.slice().reverse().map(e=>`<section class="gr">${ent(e)}</section>`).join(''):'<p class="dim">لا توجد تلميحات بعد</p>'}`,'log');
 function opts(){const c=R?.cfg||pref.cfg,playing=!!(R?.g&&R.g.p!=='over'),ed=(!R||isHost())&&!playing,st=(d,k)=>`<span class="sp w"><button data-do="${d}" data-v="-1" aria-label="أقل">−</button><output>${(TM.find(x=>x[0]===(c[k]||0))||TM[0])[1]}</output><button data-do="${d}" data-v="1" aria-label="أكثر">+</button></span>`;
  sheet(`${head('الإعدادات')}<section class="gr"><h3>المظهر</h3><div class="ln">الشكل${seg('theme',[['dark','داكن'],['light','فاتح']],pref.theme)}</div></section>
- ${playing?'<p class="ce dim">إعدادات اللعبة مقفلة أثناء اللعب، وتتغير بين الجولات. المظهر وطريقة اللعب تفضيلاتك أنت.</p>':''}${R&&isHost()&&!local?`<section class="gr"><h3>المجلس</h3><div class="row"><button class="btn g1" data-do="pub">${R.pub?'اجعله خاصًا':'اجعله عامًا'}</button>${R.g?'':'<button class="btn g1" data-do="recode">تغيير الرقم</button>'}</div></section>`:''}${(!R||isHost())?`<section class="gr"><h3>المحادثة</h3><label class="tg">السماح بالمحادثة<input type="checkbox" id="och" ${c.chat!==false?'checked':''}></label></section>`:''}${ed?`<section class="gr"><h3>الوقت</h3><div class="ln">الملمّح${st('ml','tl')}</div><div class="ln">المخمّنون${st('mt','t')}</div></section><section class="gr"><h3>اللعب</h3><div class="ln">عدد البطاقات${seg('cn',[[16,'16'],[20,'20'],[25,'25']],c.n)}</div><div class="ln">البطاقات السوداء${seg('cm',[[1,'1'],[2,'2'],[3,'3']],c.m||1)}</div><label class="tg">التلميح السابق<input type="checkbox" id="oc" ${c.old?'checked':''}></label></section>`:''}<button class="btn" data-do="help">طريقة اللعب</button><p class="dim ce by">تطوير <bdi>HA895</bdi></p>`,'opts')}
+ ${R&&!local?`<section class="gr"><h3>المجلس</h3><p class="ce"><b>${R.pub?'المجلس عام':'المجلس خاص'}</b></p>${isHost()?`<div class="row"><button class="btn g1" data-do="pub">${R.pub?'اجعله خاصًا':'اجعله عامًا'}</button><button class="btn g1" data-do="recode">تغيير الرقم</button></div>`:''}</section>`:''}${(!R||isHost())?`<section class="gr"><h3>المحادثة</h3><label class="tg">السماح بالمحادثة<input type="checkbox" id="och" ${c.chat!==false?'checked':''}></label></section>`:''}${playing?'<p class="ce dim">عام/خاص والسماح بالمحادثة والمظهر تتغير حتى وسط اللعب. بقية إعدادات اللعبة تتغير بين الجولات.</p>':''}${ed?`<section class="gr"><h3>الوقت</h3><div class="ln">الملمّح${st('ml','tl')}</div><div class="ln">المخمّنون${st('mt','t')}</div></section><section class="gr"><h3>اللعب</h3><div class="ln">عدد البطاقات${seg('cn',[[16,'16'],[20,'20'],[25,'25']],c.n)}</div><div class="ln">البطاقات السوداء${seg('cm',[[1,'1'],[2,'2'],[3,'3']],c.m||1)}</div><label class="tg">التلميح السابق<input type="checkbox" id="oc" ${c.old?'checked':''}></label></section>`:''}<button class="btn" data-do="help">طريقة اللعب</button><p class="dim ce by">تطوير <bdi>HA895</bdi></p>`,'opts')}
 function help(){const c=(t,k='',x='')=>`<i class="hc ${k}">${t}${x}</i>`,S=[['الدخول','ينشئ أحد اللاعبين المجلس ويرسل رقمه، ثم يضغط البقية «الدخول إلى مجلس» ويكتبون الرقم.',`<i class="hn">482 719</i>`],['الفريقان','لكل فريق ملمّح أو أكثر، والبقية مخمّنون. اضغط «أنا الملمّح» في اللوبي لتصير ملمّحًا، أو يعيّنك منشئ المجلس.',c('الأول','a')+c('الثاني','b')],['دور الملمّح','الملمّحون وحدهم يرون الألوان. يحدد أحدهم الكلمات التي يقصدها، ثم يكتب تلميحًا يجمع بينها.',c('نهر','a','<u>1</u>')+c('مطر','a','<u>2</u>')+`<i class="ht">ماء 2</i>`],['دور المخمّنين','يضغطون الكلمات التي يظنونها لتحديدها، ثم يؤكدون واحدة واحدة من الشريط تحت اللوحة. تحديدك يظهر لبقية المخمّنين والمشاهدين، ولا يظهر للملمّحين أبدًا. إن كانت لهم واصلوا حتى تنتهي محاولاتهم.',c('نهر')+`<i class="hw2">←</i>`+c('نهر','a')],['تنبيه','البطاقة الرمادية تنهي الدور، وبطاقة الخصم تنهيه وتُحسب له.',c('باب','s')+c('قمر','b')],['القنبلة','البطاقة السوداء تنفجر، والفريق الذي يكشفها يخسر الجولة.',c('ساعة','x')],['الفوز','يفوز أول فريق يكشف جميع كلماته. اضغط أي بطاقة مكشوفة لترى كلمتها.',c('نهر','a')+c('مطر','a')+c('موج','a')]];
  sheet(`${head('طريقة اللعب')}<div class="hs">${S.map((x,i)=>`<section><div class="hv">${x[2]}</div><h3>${i+1}. ${x[0]}</h3><p>${x[1]}</p></section>`).join('')}</div>`,'help')}
 /* ---------- الأوامر ---------- */
@@ -794,9 +794,9 @@ const invite=()=>{const u=new URL(location.href.split(/[?#]/)[0]);u.searchParams
 const cfg=f=>{if(R?.g&&R.g.p!=='over')return;const c={...(R?.cfg||pref.cfg)};f(c);pref.cfg=c;savePref();if(R&&isHost())act(r=>{r.cfg=c});if($('dg').open)opts()},stepT=(k,v)=>cfg(c=>{const i=Math.max(0,TM.findIndex(x=>x[0]===(c[k]||0)));c[k]=TM[Math.max(0,Math.min(TM.length-1,i+ +v))][0]});
 const pin=b=>{$('js').className='dg'+(b?' bad':'');put($('js'),boxes(ui.pin));if(sc==='join')G?.use([...digUse('j',$('js'),ui.pin,b),...keyUse()])},jtx=()=>{$('jt').className='ce';$('jt').textContent='اكتب رقم المجلس'},padErr=()=>{$('jt').textContent='الرقم غير صحيح، حاول مرة أخرى';$('jt').className='ce bad';pin(1);G?.shake(9);snd('bad');buzz([60,60,60]);setTimeout(()=>{ui.pin='';pin()},900)};
 const goJoin=async c=>{const x=await join(c);if(x==='bad')padErr();else if(!ref&&sc==='join'){ui.pin='';pin()}};
-const setCode=c=>{close();if(!isHost()||R.g||c===code)return;if(local){code=c;return draw()}recode(c)};
+const setCode=c=>{close();if(!isHost()||c===code)return;if(local){code=c;return draw()}recode(c)};
 $('pd').innerHTML=[1,2,3,4,5,6,7,8,9,'مسح',0,'⌫'].map(k=>`<button class="btn" data-do="key" data-v="${k}" ${k==='⌫'?'aria-label="حذف رقم"':''} ${k==='مسح'?'style="font-size:16px"':''}>${k}</button>`).join('');
-const DO={pc(){if(needName())pcSheet()},play(){if(needName())playNow()},playspec(){close();if(ui.playLive)once(()=>joinRoom(ui.playLive))},playcreate(){close();create(1)},chat(){chatS()},qchat(v){sendChat(v)},cpub(v){cpub=+v;mem.set('cpub',cpub);createSheet()},cgo(){close();create(cpub)},bot(){if(isHost()&&over_(R))botSheet()},bn(v){bs.n=+v;mem.set('bots',bs);botSheet()},blv(v){bs.lv=+v;mem.set('bots',bs);botSheet()},bt(v){bs.t=v;mem.set('bots',bs);botSheet()},badd(){close();if(isHost()&&over_(R))act(r=>{if(over_(r))addBots(r,bs.n,bs.lv,bs.t,now())})},bdel(){close();if(isHost()&&over_(R))act(r=>{if(over_(r))removeBots(r)})},pub(){if(isHost()&&!local)act(r=>{if(r.pub)delete r.pub;else r.pub=1})},specjoin(){act(r=>{seatSpec(r,pid)})},plv(v){pcs.lv=+v;pcSheet()},prl(v){pcs.r=v;pcSheet()},pgo(){pcGo()},sides,qm(v){if(isHost())act(r=>{const p=r.players?.[v];if(!p||!over_(r))return;p.t=ot(p.t||'b');p.r='';fixLead(r)})},qh(v){if(isHost())act(r=>{const p=r.players?.[v];if(!p||!over_(r))return;p.r='h'})},fin(){if(isHost())ask('هل تريد إنهاء اللعب وعرض النتيجة النهائية؟','إنهاء',()=>act(r=>{if(r.g?.p==='over'){r.fin=1;r.end=now()}}))},help,close,opts,brd(){ui.board=!ui.board;game();if(!ui.board)G?.wake()},yes(){close();ask.f?.()},log(){logS()},theme(v){pref.theme=v;savePref();opts()},ml(v){stepT('tl',v)},mt(v){stepT('t',v)},cn(v){cfg(c=>{c.n=+v})},cm(v){cfg(c=>{c.m=+v})},
+const DO={pc(){if(needName())pcSheet()},play(){if(needName())playNow()},playspec(){close();if(ui.playLive)once(()=>joinRoom(ui.playLive))},playcreate(){close();create(1)},chat(){chatS()},qchat(v){sendChat(v)},cpub(v){const i=$('cci');if(i)ccode=i.value.replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);cpub=+v;mem.set('cpub',cpub);createSheet()},crnd(){ccode=String(100000+rnd(900000));createSheet()},cgo(){const v=($('cci')?.value||ccode).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);if(!/^\d{6}$/.test(v))return toast('اكتب 6 أرقام');ccode=v;close();create(cpub,v)},bot(){if(isHost()&&over_(R))botSheet()},bn(v){bs.n=+v;mem.set('bots',bs);botSheet()},blv(v){bs.lv=+v;mem.set('bots',bs);botSheet()},bt(v){bs.t=v;mem.set('bots',bs);botSheet()},badd(){close();if(isHost()&&over_(R))act(r=>{if(over_(r))addBots(r,bs.n,bs.lv,bs.t,now())})},bdel(){close();if(isHost()&&over_(R))act(r=>{if(over_(r))removeBots(r)})},pub(){if(isHost()&&!local)act(r=>{if(r.pub)delete r.pub;else r.pub=1})},specjoin(){act(r=>{seatSpec(r,pid)})},plv(v){pcs.lv=+v;pcSheet()},prl(v){pcs.r=v;pcSheet()},pgo(){pcGo()},sides,qm(v){if(isHost())act(r=>{const p=r.players?.[v];if(!p||!over_(r))return;p.t=ot(p.t||'b');p.r='';fixLead(r)})},qh(v){if(isHost())act(r=>{const p=r.players?.[v];if(!p||!over_(r))return;p.r='h'})},fin(){if(isHost())ask('هل تريد إنهاء اللعب وعرض النتيجة النهائية؟','إنهاء',()=>act(r=>{if(r.g?.p==='over'){r.fin=1;r.end=now()}}))},help,close,opts,brd(){ui.board=!ui.board;game();if(!ui.board)G?.wake()},yes(){close();ask.f?.()},log(){logS()},theme(v){pref.theme=v;savePref();opts()},ml(v){stepT('tl',v)},mt(v){stepT('t',v)},cn(v){cfg(c=>{c.n=+v})},cm(v){cfg(c=>{c.m=+v})},
  create(){if(needName())createSheet()},pad(){if(!needName())return;ui.pin='';jtx();show('join');pin();if(ui.inv){const c=ui.inv;ui.inv='';[...c].forEach(x=>DO.key(x))}},back(){home()},
  key(v){{const i=[...$('pd').children].findIndex(e=>e.dataset.v===v),o=G?.get('q'+i);if(o){G.tw(o,{oz:-26,rx:.04},80);G.tw(o,{oz:0,rx:-.05},220,{d:85,e:'back'})}}if(ui.pin.length>5&&v!=='مسح')return;if($('jt').classList.contains('bad'))jtx();if(v==='مسح')ui.pin='';else if(v==='⌫')ui.pin=ui.pin.slice(0,-1);else ui.pin+=v;pin();if(ui.pin.length===6){const c=ui.pin;setTimeout(()=>{if(sc==='join'&&ui.pin===c)goJoin(c)},130)}},
  leave(){ask(local?'هل تريد الخروج من اللعب؟':'هل تريد الخروج من المجلس؟','خروج',leave,1)},async share(){const t=invite();if(navigator.share)try{return await navigator.share({text:t})}catch(e){if(e.name==='AbortError')return}copy(t)},copy(){copy(code)},
@@ -808,7 +808,7 @@ const DO={pc(){if(needName())pcSheet()},play(){if(needName())playNow()},playspec
  mk(v){close();if(isHost())act(r=>{const p=r.players?.[v];if(!p||r.g)return;p.r='h'})},mv(v){close();if(isHost())act(r=>{const p=r.players?.[v];if(!p||r.g)return;p.t=ot(p.t||'b');p.r='';fixLead(r)})},
  kick(v){ask('هل تريد إخراج هذا اللاعب؟','إخراج',()=>act(r=>{if(r.players){delete r.players[v];if(!r.g)fixLead(r)}}),1)},mix(){act(r=>{if(!over_(r))return;shuf(Object.values(r.players).filter(p=>p.on&&p.t)).forEach((p,i)=>{p.t=i%2?'b':'a';p.r=i<2?'h':''})})},
  tn(v){sheet(`<h2>اسم الفريق</h2><form id="tf" class="row" data-t="${v}"><input type="text" id="ti" class="g1" maxlength="14" autocomplete="off" value="${T[v]}" aria-label="اسم الفريق"><button class="btn gold">حفظ</button></form>`);$('ti').select()},
- recode(){sheet(`<h2>تغيير رقم المجلس</h2><form id="rf" class="row"><input type="text" id="ri" class="g1 ce" inputmode="numeric" maxlength="6" autocomplete="off" style="direction:ltr;letter-spacing:.2em;font-size:21px" placeholder="6 أرقام" aria-label="رقم جديد من 6 أرقام"><button class="btn gold">تغيير</button></form><button class="btn" data-do="rr">رقم عشوائي</button><button class="btn" data-do="close">إلغاء</button>`)},rr(){setCode(String(100000+rnd(900000)))},
+ recode(){sheet(`<h2>تغيير رقم المجلس</h2><p class="ce dim">رقم المجلس الآن <bdi>${code}</bdi>، وتقدر تغيّره حتى وسط اللعبة.</p><form id="rf" class="row"><input type="text" id="ri" class="g1 ce" inputmode="numeric" maxlength="6" autocomplete="off" style="direction:ltr;letter-spacing:.2em;font-size:21px" placeholder="6 أرقام" aria-label="رقم جديد من 6 أرقام"><button class="btn gold">تغيير</button></form><button class="btn" data-do="rr">رقم عشوائي</button><button class="btn" data-do="close">إلغاء</button>`)},rr(){setCode(String(100000+rnd(900000)))},
  take(){act(r=>{const p=r.players?.[pid];if(!p?.t)return;if(Object.values(r.players).some(x=>x.t===p.t&&x.r==='h'&&x.on))return;p.r='h';delete p.m})},
  start(){if(!isHost()||R.g&&R.g.p!=='over')return;if(!ready())return toast('يحتاج كل فريق إلى ملمّح ومخمّن');const w=pickWords(R.cfg,[...(R.hist||[]),...(R.g?.w||[])]),id=R.g?.id;act(r=>{if(r.g?.id===id)deal(r,w)})},lob(){const f=R.g?.p==='over'||isHost()&&!ready();act(r=>{if(!f)return;delete r.g;delete r.end})},
  num(v){ui.num=Math.max(1,Math.min(10,ui.num+ +v));$('nv').textContent=ui.num},old(v){ui.old=Math.max(0,Math.min(10,ui.old+ +v));$('ov').textContent=ui.old},
@@ -837,5 +837,49 @@ const go=()=>{setTimeout(warm,50);const e=$('intro');e.classList.add('out');e.id
  $('home').style.visibility='';go();document.fonts?.ready.then(()=>{if(R)draw()});})();
 }
 </script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=8",{updateViaCache:"none"});</script></body>
+
+<style id="fix-overlap-bg">
+/* إصلاح التداخل والخلفية: تخطيط ثابت لا يغطي فيه الشعار الأزرار */
+#bg{filter:saturate(.82) brightness(.92)}
+body{background:linear-gradient(165deg,#04121f,#072633 55%,#0a1830)}
+:root[data-t=light] body{background:linear-gradient(165deg,#eef4fb,#dcebf2 55%,#e9e4f5)}
+.scr{z-index:1}
+#home{grid-template-rows:minmax(0,1fr) auto;gap:10px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));overflow:hidden}
+#home .art{width:100%;height:100%;max-height:none;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;gap:8px;overflow:hidden}
+#home .art>span:first-child{width:min(54cqw,54cqh,300px);max-width:78vw;aspect-ratio:1;align-self:end}
+#home .art>.duo{position:static;width:auto;height:auto;aspect-ratio:auto;background:none!important;box-shadow:none!important;display:grid;place-items:center;align-self:start;z-index:auto}
+#home .flipmix{width:clamp(68px,17cqw,96px)}
+#home .box{position:relative;z-index:6;width:min(100%,440px);gap:10px;padding:14px}
+#home .box .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#home .btn,#home input{min-height:52px}
+#home .big{min-height:56px}
+.top{min-width:0}.top>*{flex:none}.top h2{min-width:0;flex:1;text-align:center;overflow-wrap:anywhere}
+#game .top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
+#clu{min-width:0;width:100%}
+#lbr{display:grid;grid-template-columns:52px minmax(132px,1fr) 52px;gap:10px;align-items:stretch;width:min(100%,360px)}
+#lbr .iconbtn,#lbr .chatbtn{width:52px;height:100%;min-height:58px}
+#lbr .barsp{width:52px}
+.lockind{width:auto;height:auto;min-height:58px;display:flex;flex-direction:column;gap:1px;padding:5px 8px;border:1px solid var(--edge);border-radius:15px;background:var(--pan);color:var(--ink);text-align:center}
+.lockind svg{width:21px;height:21px;flex:none}
+.lockind small{font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap}
+.lockind.pub{color:#17cf97}
+#lf .row,.gr .row{flex-wrap:wrap}
+#lf .row .btn,.gr .row .btn{min-width:0;white-space:normal}
+dialog .ln,dialog .tg{flex-wrap:wrap}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-height:620px){
+ #home{gap:7px;padding-top:7px;padding-bottom:10px}
+ #home .art>span:first-child{width:min(46cqw,46cqh,220px)}
+ #home .flipmix{width:clamp(56px,14cqw,76px)}
+ #home .box{gap:8px;padding:11px}
+ #home .btn,#home input{min-height:44px}
+ #home .big{min-height:48px}
+}
+@media(min-width:820px){
+ #home{grid-template-rows:1fr;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr)}
+ #home .art>span:first-child{width:min(52cqw,52cqh,360px)}
+ #home .flipmix{width:clamp(84px,16cqw,112px)}
+}
+</style>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=9",{updateViaCache:"none"});</script></body>
 </html>
